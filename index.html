@@ -25,7 +25,7 @@
     }
     #flipbook-viewport {
       width: 100%;
-      height: calc(100vh - 65px);
+      height: calc(100vh - 70px);
       display: flex;
       justify-content: center;
       align-items: center;
@@ -35,20 +35,11 @@
     }
     #flipbook-viewport:active { cursor: grabbing; }
     #flipbook-stage {
-      width: 100%;
-      max-width: 920px;
-      height: 100%;
       display: flex;
       justify-content: center;
       align-items: center;
       transition: transform 0.15s ease-out;
       transform-origin: center center;
-    }
-    /* ขยายกรอบเต็มพื้นที่เมื่อกดโหมดเต็มจอ */
-    :fullscreen #flipbook-stage,
-    :-webkit-full-screen #flipbook-stage {
-      max-width: 95vw;
-      height: calc(100vh - 65px);
     }
     .cat-page {
       background-color: #ffffff;
@@ -127,6 +118,26 @@
     let zoomLevel = 1;
     let panX = 0, panY = 0;
     let isDragging = false, startX = 0, startY = 0;
+    let pageFlip = null;
+
+    // คำนวณขนาดหนังสือให้พอดีความสูงหน้าจอเสมอ (ไม่ตัดหัว-ท้าย)
+    function calcBookSize() {
+      const availH = window.innerHeight - 75;
+      const availW = window.innerWidth - 30;
+      const isMobile = window.innerWidth <= 768;
+      const ratio = 0.707; // สัดส่วนกระดาษ A4 (กว้าง / สูง)
+
+      let pageH = availH;
+      let pageW = Math.floor(pageH * ratio);
+
+      // เช็กไม่ให้ความกว้างรวมเกินหน้าจอ (หน้าคู่คูณ 2, หน้าเดี่ยวบนมือถือคูณ 1)
+      const maxAllowedW = isMobile ? availW : Math.floor(availW / 2);
+      if (pageW > maxAllowedW) {
+        pageW = maxAllowedW;
+        pageH = Math.floor(pageW / ratio);
+      }
+      return { width: pageW, height: pageH, usePortrait: isMobile };
+    }
 
     async function startCatalog() {
       try {
@@ -158,25 +169,34 @@
           bookEl.appendChild(pageDiv);
         }
 
-        const pageFlip = new St.PageFlip(bookEl, {
-          width: 450,
-          height: 636,
-          size: "stretch",
-          minWidth: 240,
-          maxWidth: 850,
-          minHeight: 340,
-          maxHeight: 1200,
+        const size = calcBookSize();
+        pageFlip = new St.PageFlip(bookEl, {
+          width: size.width,
+          height: size.height,
+          size: "fixed",
+          usePortrait: size.usePortrait,
           showCover: true,
           mobileScrollSupport: false
         });
 
         pageFlip.loadFromHTML(document.querySelectorAll(".cat-page"));
 
+        // ปรับขนาดอัตโนมัติทันทีเมื่อกดเข้า/ออกโหมดเต็มจอ หรือย่อ-ขยายหน้าต่าง
+        window.addEventListener("resize", () => {
+          if (!pageFlip) return;
+          const newSize = calcBookSize();
+          pageFlip.update({
+            width: newSize.width,
+            height: newSize.height,
+            usePortrait: newSize.usePortrait
+          });
+          resetZoom();
+        });
+
         async function renderPage(pageNum) {
           if (pageNum < 1 || pageNum > totalPages || renderedPages.has(pageNum)) return;
           renderedPages.add(pageNum);
           const page = await pdfDoc.getPage(pageNum);
-          // เพิ่มความคมชัดเป็น 1.8 เพื่อให้ซูมอ่านรหัสสินค้าได้ชัด
           const viewport = page.getViewport({ scale: 1.8 });
           const canvas = document.getElementById("cat-canvas-" + pageNum);
           const context = canvas.getContext("2d");
@@ -203,7 +223,6 @@
         document.getElementById("btn-prev").addEventListener("click", () => pageFlip.flipPrev());
         document.getElementById("btn-next").addEventListener("click", () => pageFlip.flipNext());
 
-        // ระบบซูมเข้า-ออก และลากเลื่อนเมื่อซูม
         function updateTransform() {
           stageEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
         }
@@ -236,7 +255,6 @@
         });
         window.addEventListener("mouseup", () => { isDragging = false; });
 
-        // ระบบขยายเต็มจอ (Fullscreen)
         const fsBtn = document.getElementById("btn-fullscreen");
         fsBtn.addEventListener("click", () => {
           if (!document.fullscreenElement && !document.webkitFullscreenElement) {
