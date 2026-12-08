@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SafetyMart Catalog</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>SafetyMart Catalog v4</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/page-flip/dist/css/page-flip.min.css">
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 15px 20px;
+      padding: 15px;
       background-color: #2b2b2b;
       display: flex;
       flex-direction: column;
@@ -22,40 +23,34 @@
       overflow: hidden;
       color: #ffffff;
     }
-    #flipbook-container {
+    #flipbook-stage {
       width: 100%;
-      max-width: 960px;
-      height: calc(100vh - 85px);
+      max-width: 920px;
+      height: calc(100vh - 80px);
       display: flex;
       justify-content: center;
       align-items: center;
-      position: relative;
     }
-    .page {
+    .cat-page {
       background-color: #ffffff;
       box-shadow: 0 4px 15px rgba(0,0,0,0.4);
       overflow: hidden;
     }
-    .page canvas {
+    .cat-page canvas {
       width: 100%;
       height: 100%;
       display: block;
     }
-    .controls {
+    .cat-controls {
       height: 45px;
-      color: #ffffff !important;
       display: flex;
       gap: 15px;
       align-items: center;
       justify-content: center;
       font-size: 15px;
       z-index: 20;
-      background-color: #2b2b2b;
-      width: 100%;
     }
-    .controls span, .controls strong {
-      color: #ffffff !important;
-    }
+    .cat-controls span, .cat-controls strong { color: #ffffff !important; }
     button {
       padding: 8px 18px;
       cursor: pointer;
@@ -65,16 +60,14 @@
       color: #ffffff;
       font-weight: bold;
     }
-    button:hover {
-      background-color: #145c32;
-    }
+    button:hover { background-color: #145c32; }
   </style>
 </head>
 <body>
-  <div id="flipbook-container">
-    <div id="book"></div>
+  <div id="flipbook-stage">
+    <div id="cat-book"></div>
   </div>
-  <div class="controls">
+  <div class="cat-controls">
     <button type="button" id="btn-prev">◀ หน้าก่อนหน้า</button>
     <span>หน้า <strong id="current-page">1</strong> / <span id="total-pages">กำลังโหลด...</span></span>
     <button type="button" id="btn-next">หน้าถัดไป ▶</button>
@@ -84,11 +77,12 @@
   <script src="https://cdn.jsdelivr.net/npm/page-flip/dist/js/page-flip.browser.min.js"></script>
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    const pdfUrl = "./SafetyMart_Catalog.pdf";
-    const bookEl = document.getElementById("book");
+    // บังคับโหลดไฟล์ PDF ใหม่ไม่ดึงจากแคชเก่า
+    const pdfUrl = "./SafetyMart_Catalog.pdf?nocache=" + new Date().getTime();
+    const bookEl = document.getElementById("cat-book");
     const renderedPages = new Set();
 
-    async function initFlipbook() {
+    async function startCatalog() {
       try {
         const loadingTask = pdfjsLib.getDocument({
           url: pdfUrl,
@@ -109,34 +103,34 @@
 
         for (let i = 1; i <= totalPages; i++) {
           const pageDiv = document.createElement("div");
-          pageDiv.className = "page";
+          pageDiv.className = "cat-page";
           if (i === 1 || i === totalPages) pageDiv.setAttribute("data-density", "hard");
           const canvas = document.createElement("canvas");
-          canvas.id = "canvas-" + i;
+          canvas.id = "cat-canvas-" + i;
           pageDiv.appendChild(canvas);
           bookEl.appendChild(pageDiv);
         }
 
         const pageFlip = new St.PageFlip(bookEl, {
-          width: 450,
-          height: 636,
+          width: 440,
+          height: 622,
           size: "stretch",
-          minWidth: 250,
-          maxWidth: 460,
-          minHeight: 350,
-          maxHeight: 650,
+          minWidth: 240,
+          maxWidth: 450,
+          minHeight: 340,
+          maxHeight: 636,
           showCover: true,
           mobileScrollSupport: false
         });
 
-        pageFlip.loadFromHTML(document.querySelectorAll(".page"));
+        pageFlip.loadFromHTML(document.querySelectorAll(".cat-page"));
 
         async function renderPage(pageNum) {
           if (pageNum < 1 || pageNum > totalPages || renderedPages.has(pageNum)) return;
           renderedPages.add(pageNum);
           const page = await pdfDoc.getPage(pageNum);
           const viewport = page.getViewport({ scale: 1.2 });
-          const canvas = document.getElementById("canvas-" + pageNum);
+          const canvas = document.getElementById("cat-canvas-" + pageNum);
           const context = canvas.getContext("2d");
           canvas.height = viewport.height;
           canvas.width = viewport.width;
@@ -163,7 +157,7 @@
         document.getElementById("total-pages").textContent = "ผิดพลาด: " + err.message;
       }
     }
-    initFlipbook();
+    startCatalog();
   </script>
 </body>
 </html>
