@@ -12,7 +12,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 12px;
+      padding: 10px;
       background-color: #2b2b2b;
       display: flex;
       flex-direction: column;
@@ -23,13 +23,32 @@
       overflow: hidden;
       color: #ffffff;
     }
-    #flipbook-stage {
+    #flipbook-viewport {
       width: 100%;
-      max-width: 920px;
-      height: calc(100vh - 75px);
+      height: calc(100vh - 65px);
       display: flex;
       justify-content: center;
       align-items: center;
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+    }
+    #flipbook-viewport:active { cursor: grabbing; }
+    #flipbook-stage {
+      width: 100%;
+      max-width: 920px;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.15s ease-out;
+      transform-origin: center center;
+    }
+    /* ขยายกรอบเต็มพื้นที่เมื่อกดโหมดเต็มจอ */
+    :fullscreen #flipbook-stage,
+    :-webkit-full-screen #flipbook-stage {
+      max-width: 95vw;
+      height: calc(100vh - 65px);
     }
     .cat-page {
       background-color: #ffffff;
@@ -50,13 +69,14 @@
       font-size: 14px;
       z-index: 20;
       width: 100%;
+      background-color: #2b2b2b;
     }
     .cat-controls span, .cat-controls strong { 
       color: #ffffff !important; 
       white-space: nowrap;
     }
     button {
-      padding: 8px 12px;
+      padding: 7px 12px;
       cursor: pointer;
       border-radius: 5px;
       border: none;
@@ -67,28 +87,31 @@
       white-space: nowrap;
     }
     button:hover { background-color: #145c32; }
-    #btn-fullscreen {
+    .btn-sec {
       background-color: #444444;
       border: 1px solid #666666;
     }
-    #btn-fullscreen:hover {
-      background-color: #555555;
-    }
-    @media (max-width: 600px) {
+    .btn-sec:hover { background-color: #555555; }
+    @media (max-width: 650px) {
       .btn-text { display: none; }
-      button { padding: 8px 14px; font-size: 14px; }
+      button { padding: 7px 11px; font-size: 14px; }
     }
   </style>
 </head>
 <body>
-  <div id="flipbook-stage">
-    <div id="cat-book"></div>
+  <div id="flipbook-viewport">
+    <div id="flipbook-stage">
+      <div id="cat-book"></div>
+    </div>
   </div>
+
   <div class="cat-controls">
     <button type="button" id="btn-prev">◀ <span class="btn-text">ก่อนหน้า</span></button>
     <span><strong id="current-page">1</strong> / <span id="total-pages">โหลด...</span></span>
     <button type="button" id="btn-next"><span class="btn-text">ถัดไป</span> ▶</button>
-    <button type="button" id="btn-fullscreen" title="ขยายเต็มจอ">⛶ <span class="btn-text">เต็มจอ</span></button>
+    <button type="button" id="btn-zoom-in" class="btn-sec" title="ซูมเข้า">🔍+</button>
+    <button type="button" id="btn-zoom-out" class="btn-sec" title="ซูมออก">🔍-</button>
+    <button type="button" id="btn-fullscreen" class="btn-sec" title="ขยายเต็มจอ">⛶ <span class="btn-text">เต็มจอ</span></button>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -97,7 +120,13 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const pdfUrl = "./SafetyMart_Catalog.pdf?nocache=" + new Date().getTime();
     const bookEl = document.getElementById("cat-book");
+    const stageEl = document.getElementById("flipbook-stage");
+    const viewportEl = document.getElementById("flipbook-viewport");
     const renderedPages = new Set();
+    let isLoaded = false;
+    let zoomLevel = 1;
+    let panX = 0, panY = 0;
+    let isDragging = false, startX = 0, startY = 0;
 
     async function startCatalog() {
       try {
@@ -108,7 +137,7 @@
         });
 
         loadingTask.onProgress = function (progress) {
-          if (progress.total > 0) {
+          if (!isLoaded && progress.total > 0) {
             const percent = Math.round((progress.loaded / progress.total) * 100);
             document.getElementById("total-pages").textContent = percent + "%";
           }
@@ -116,6 +145,7 @@
 
         const pdfDoc = await loadingTask.promise;
         const totalPages = pdfDoc.numPages;
+        isLoaded = true;
         document.getElementById("total-pages").textContent = totalPages;
 
         for (let i = 1; i <= totalPages; i++) {
@@ -129,13 +159,13 @@
         }
 
         const pageFlip = new St.PageFlip(bookEl, {
-          width: 440,
-          height: 622,
+          width: 450,
+          height: 636,
           size: "stretch",
           minWidth: 240,
-          maxWidth: 450,
+          maxWidth: 850,
           minHeight: 340,
-          maxHeight: 636,
+          maxHeight: 1200,
           showCover: true,
           mobileScrollSupport: false
         });
@@ -146,7 +176,8 @@
           if (pageNum < 1 || pageNum > totalPages || renderedPages.has(pageNum)) return;
           renderedPages.add(pageNum);
           const page = await pdfDoc.getPage(pageNum);
-          const viewport = page.getViewport({ scale: 1.5 });
+          // เพิ่มความคมชัดเป็น 1.8 เพื่อให้ซูมอ่านรหัสสินค้าได้ชัด
+          const viewport = page.getViewport({ scale: 1.8 });
           const canvas = document.getElementById("cat-canvas-" + pageNum);
           const context = canvas.getContext("2d");
           canvas.height = viewport.height;
@@ -166,27 +197,55 @@
         pageFlip.on("flip", (e) => {
           document.getElementById("current-page").textContent = e.data + 1;
           preloadRange(e.data);
+          resetZoom();
         });
 
         document.getElementById("btn-prev").addEventListener("click", () => pageFlip.flipPrev());
         document.getElementById("btn-next").addEventListener("click", () => pageFlip.flipNext());
+
+        // ระบบซูมเข้า-ออก และลากเลื่อนเมื่อซูม
+        function updateTransform() {
+          stageEl.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+        }
+        function resetZoom() {
+          zoomLevel = 1; panX = 0; panY = 0;
+          updateTransform();
+        }
+        document.getElementById("btn-zoom-in").addEventListener("click", () => {
+          if (zoomLevel < 2.5) { zoomLevel += 0.4; updateTransform(); }
+        });
+        document.getElementById("btn-zoom-out").addEventListener("click", () => {
+          if (zoomLevel > 1) { 
+            zoomLevel = Math.max(1, zoomLevel - 0.4);
+            if (zoomLevel === 1) { panX = 0; panY = 0; }
+            updateTransform(); 
+          }
+        });
+
+        viewportEl.addEventListener("mousedown", (e) => {
+          if (zoomLevel <= 1) return;
+          isDragging = true;
+          startX = e.clientX - panX;
+          startY = e.clientY - panY;
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (!isDragging) return;
+          panX = e.clientX - startX;
+          panY = e.clientY - startY;
+          updateTransform();
+        });
+        window.addEventListener("mouseup", () => { isDragging = false; });
 
         // ระบบขยายเต็มจอ (Fullscreen)
         const fsBtn = document.getElementById("btn-fullscreen");
         fsBtn.addEventListener("click", () => {
           if (!document.fullscreenElement && !document.webkitFullscreenElement) {
             const elem = document.documentElement;
-            if (elem.requestFullscreen) {
-              elem.requestFullscreen();
-            } else if (elem.webkitRequestFullscreen) {
-              elem.webkitRequestFullscreen();
-            }
+            if (elem.requestFullscreen) elem.requestFullscreen();
+            else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
           } else {
-            if (document.exitFullscreen) {
-              document.exitFullscreen();
-            } else if (document.webkitExitFullscreen) {
-              document.webkitExitFullscreen();
-            }
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
           }
         });
       } catch (err) {
