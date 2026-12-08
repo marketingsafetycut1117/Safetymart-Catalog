@@ -6,13 +6,13 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>SafetyMart Catalog v4</title>
+  <title>SafetyMart Catalog</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/page-flip/dist/css/page-flip.min.css">
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 15px;
+      padding: 12px;
       background-color: #2b2b2b;
       display: flex;
       flex-direction: column;
@@ -26,7 +26,7 @@
     #flipbook-stage {
       width: 100%;
       max-width: 920px;
-      height: calc(100vh - 80px);
+      height: calc(100vh - 75px);
       display: flex;
       justify-content: center;
       align-items: center;
@@ -44,23 +44,40 @@
     .cat-controls {
       height: 45px;
       display: flex;
-      gap: 15px;
+      gap: 8px;
       align-items: center;
       justify-content: center;
-      font-size: 15px;
+      font-size: 14px;
       z-index: 20;
+      width: 100%;
     }
-    .cat-controls span, .cat-controls strong { color: #ffffff !important; }
+    .cat-controls span, .cat-controls strong { 
+      color: #ffffff !important; 
+      white-space: nowrap;
+    }
     button {
-      padding: 8px 18px;
+      padding: 8px 12px;
       cursor: pointer;
       border-radius: 5px;
       border: none;
       background-color: #1b7a43;
       color: #ffffff;
       font-weight: bold;
+      font-size: 13px;
+      white-space: nowrap;
     }
     button:hover { background-color: #145c32; }
+    #btn-fullscreen {
+      background-color: #444444;
+      border: 1px solid #666666;
+    }
+    #btn-fullscreen:hover {
+      background-color: #555555;
+    }
+    @media (max-width: 600px) {
+      .btn-text { display: none; }
+      button { padding: 8px 14px; font-size: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -68,16 +85,16 @@
     <div id="cat-book"></div>
   </div>
   <div class="cat-controls">
-    <button type="button" id="btn-prev">◀ หน้าก่อนหน้า</button>
-    <span>หน้า <strong id="current-page">1</strong> / <span id="total-pages">กำลังโหลด...</span></span>
-    <button type="button" id="btn-next">หน้าถัดไป ▶</button>
+    <button type="button" id="btn-prev">◀ <span class="btn-text">ก่อนหน้า</span></button>
+    <span><strong id="current-page">1</strong> / <span id="total-pages">โหลด...</span></span>
+    <button type="button" id="btn-next"><span class="btn-text">ถัดไป</span> ▶</button>
+    <button type="button" id="btn-fullscreen" title="ขยายเต็มจอ">⛶ <span class="btn-text">เต็มจอ</span></button>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/page-flip/dist/js/page-flip.browser.min.js"></script>
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    // บังคับโหลดไฟล์ PDF ใหม่ไม่ดึงจากแคชเก่า
     const pdfUrl = "./SafetyMart_Catalog.pdf?nocache=" + new Date().getTime();
     const bookEl = document.getElementById("cat-book");
     const renderedPages = new Set();
@@ -93,7 +110,7 @@
         loadingTask.onProgress = function (progress) {
           if (progress.total > 0) {
             const percent = Math.round((progress.loaded / progress.total) * 100);
-            document.getElementById("total-pages").textContent = "โหลด " + percent + "%";
+            document.getElementById("total-pages").textContent = percent + "%";
           }
         };
 
@@ -129,7 +146,7 @@
           if (pageNum < 1 || pageNum > totalPages || renderedPages.has(pageNum)) return;
           renderedPages.add(pageNum);
           const page = await pdfDoc.getPage(pageNum);
-          const viewport = page.getViewport({ scale: 1.2 });
+          const viewport = page.getViewport({ scale: 1.5 });
           const canvas = document.getElementById("cat-canvas-" + pageNum);
           const context = canvas.getContext("2d");
           canvas.height = viewport.height;
@@ -153,8 +170,27 @@
 
         document.getElementById("btn-prev").addEventListener("click", () => pageFlip.flipPrev());
         document.getElementById("btn-next").addEventListener("click", () => pageFlip.flipNext());
+
+        // ระบบขยายเต็มจอ (Fullscreen)
+        const fsBtn = document.getElementById("btn-fullscreen");
+        fsBtn.addEventListener("click", () => {
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+              elem.requestFullscreen();
+            } else if (elem.webkitRequestFullscreen) {
+              elem.webkitRequestFullscreen();
+            }
+          } else {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            }
+          }
+        });
       } catch (err) {
-        document.getElementById("total-pages").textContent = "ผิดพลาด: " + err.message;
+        document.getElementById("total-pages").textContent = "Error";
       }
     }
     startCatalog();
