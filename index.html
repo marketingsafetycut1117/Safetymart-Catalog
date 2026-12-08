@@ -6,27 +6,30 @@
   <title>SafetyMart Catalog</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/page-flip/dist/css/page-flip.min.css">
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
       margin: 0;
-      padding: 15px 10px;
+      padding: 15px 20px;
       background-color: #2b2b2b;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       height: 100vh;
-      box-sizing: border-box;
       font-family: sans-serif;
       overflow: hidden;
       color: #ffffff;
     }
     #flipbook-container {
       width: 100%;
-      max-width: 1100px;
-      height: calc(100vh - 80px);
+      max-width: 960px;
+      height: calc(100vh - 85px);
       display: flex;
       justify-content: center;
       align-items: center;
+      position: relative;
     }
     .page {
       background-color: #ffffff;
@@ -39,13 +42,16 @@
       display: block;
     }
     .controls {
-      margin-top: 12px;
+      height: 45px;
       color: #ffffff !important;
       display: flex;
       gap: 15px;
       align-items: center;
+      justify-content: center;
       font-size: 15px;
-      z-index: 10;
+      z-index: 20;
+      background-color: #2b2b2b;
+      width: 100%;
     }
     .controls span, .controls strong {
       color: #ffffff !important;
@@ -70,7 +76,7 @@
   </div>
   <div class="controls">
     <button type="button" id="btn-prev">◀ หน้าก่อนหน้า</button>
-    <span>หน้า <strong id="current-page">1</strong> / <span id="total-pages">กำลังโหลดไฟล์...</span></span>
+    <span>หน้า <strong id="current-page">1</strong> / <span id="total-pages">กำลังโหลด...</span></span>
     <button type="button" id="btn-next">หน้าถัดไป ▶</button>
   </div>
 
@@ -93,7 +99,7 @@
         loadingTask.onProgress = function (progress) {
           if (progress.total > 0) {
             const percent = Math.round((progress.loaded / progress.total) * 100);
-            document.getElementById("total-pages").textContent = "กำลังโหลด " + percent + "%";
+            document.getElementById("total-pages").textContent = "โหลด " + percent + "%";
           }
         };
 
@@ -112,13 +118,13 @@
         }
 
         const pageFlip = new St.PageFlip(bookEl, {
-          width: 550,
-          height: 778,
+          width: 450,
+          height: 636,
           size: "stretch",
-          minWidth: 280,
-          maxWidth: 1000,
-          minHeight: 400,
-          maxHeight: 1400,
+          minWidth: 250,
+          maxWidth: 460,
+          minHeight: 350,
+          maxHeight: 650,
           showCover: true,
           mobileScrollSupport: false
         });
